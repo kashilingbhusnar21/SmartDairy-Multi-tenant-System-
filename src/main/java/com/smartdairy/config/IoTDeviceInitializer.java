@@ -10,6 +10,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Seeds factory-provisioned IoT hardware keys into the database on startup
@@ -19,6 +20,20 @@ import org.springframework.core.annotation.Order;
 @Configuration
 @RequiredArgsConstructor
 public class IoTDeviceInitializer {
+
+    private static final String CREATE_TABLE_SQL = """
+            CREATE TABLE IF NOT EXISTS iot_devices (
+                id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                device_key VARCHAR(64) NOT NULL UNIQUE,
+                device_name VARCHAR(100),
+                status VARCHAR(20) NOT NULL,
+                admin_id BIGINT,
+                claimed_at DATETIME(6),
+                last_seen_at DATETIME(6),
+                created_at DATETIME(6) NOT NULL,
+                CONSTRAINT fk_iot_devices_admin FOREIGN KEY (admin_id) REFERENCES users(id)
+            )
+            """;
 
     private static final List<String> DEFAULT_FACTORY_KEYS = List.of(
             "D360-BOX-001",
@@ -30,11 +45,13 @@ public class IoTDeviceInitializer {
     );
 
     private final IoTDeviceRepository iotDeviceRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     @Bean
     @Order(30)
     CommandLineRunner seedFactoryIoTDevices() {
         return args -> {
+            jdbcTemplate.execute(CREATE_TABLE_SQL);
             int created = 0;
             for (String key : DEFAULT_FACTORY_KEYS) {
                 if (!iotDeviceRepository.existsByDeviceKeyIgnoreCase(key)) {
