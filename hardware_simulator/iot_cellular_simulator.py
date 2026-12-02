@@ -76,11 +76,24 @@ def send_telemetry(base_url, device_key, farmer_id, qty, fat, snf, clr=28.0):
         print("       (Make sure Spring Boot backend is running on localhost:8080)")
         return False
 
+def check_device_status(base_url, device_key):
+    url = f"{base_url.rstrip('/')}/api/iot/devices/status"
+    req = urllib.request.Request(url, headers={"X-Device-Key": device_key}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=8) as response:
+            data = json.loads(response.read().decode("utf-8"))
+            print(f"\n[DEVICE STATUS] Key: {data.get('deviceKey')} | Status: {data.get('status')} | Claimed: {data.get('claimed')}")
+            if data.get("dairyEmail"):
+                print(f"                Bound Dairy: {data.get('dairyEmail')}")
+            print(f"                Message    : {data.get('message')}")
+    except Exception as e:
+        print(f"\n[STATUS ERROR] {e}")
+
 def main():
     print(BANNER)
 
     base_url = "http://localhost:8080"
-    device_key = "EKOMILK_BOOTH_01"
+    device_key = "D360-BOX-001"
 
     if len(sys.argv) > 1:
         base_url = sys.argv[1]
@@ -95,12 +108,13 @@ def main():
     print("  [2] Send Buffalo Milk Sample (Farmer #101 | FAT: 6.80% | SNF: 8.90% | WT: 15.00 L)")
     print("  [3] Send Custom Sample       (Input your own Farmer ID & Readings)")
     print("  [4] Auto-Stream Loop         (Simulates live morning shift collection every 4s)")
+    print("  [5] Check Device Pairing Status (Verify X-Device-Key in Cloud DB)")
     print("  [Q] Exit")
     print("-" * 68)
 
     while True:
         try:
-            choice = input("\nEnter choice [1-4 or Q]: ").strip().upper()
+            choice = input("\nEnter choice [1-5 or Q]: ").strip().upper()
             if choice == "Q":
                 print("Exiting 4G IoT Gateway simulator. Have a great day!")
                 break
@@ -125,6 +139,8 @@ def main():
                     send_telemetry(base_url, device_key, farmer_id=101, qty=qty, fat=fat, snf=snf)
                     count += 1
                     time.sleep(4)
+            elif choice == "5":
+                check_device_status(base_url, device_key)
         except KeyboardInterrupt:
             print("\nStopped stream.")
         except Exception as e:

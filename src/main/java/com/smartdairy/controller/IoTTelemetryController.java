@@ -1,5 +1,8 @@
 package com.smartdairy.controller;
 
+import com.smartdairy.dto.IoTDeviceClaimRequest;
+import com.smartdairy.dto.IoTDeviceResponse;
+import com.smartdairy.dto.IoTDeviceStatusResponse;
 import com.smartdairy.dto.IoTTelemetryRequest;
 import com.smartdairy.dto.IoTTelemetryResponse;
 import com.smartdairy.entity.Farmer;
@@ -9,24 +12,28 @@ import com.smartdairy.entity.PricingSettings;
 import com.smartdairy.entity.User;
 import com.smartdairy.repository.FarmerRepository;
 import com.smartdairy.repository.MilkCollectionRepository;
-import com.smartdairy.repository.PricingSettingsRepository;
 import com.smartdairy.repository.UserRepository;
+import com.smartdairy.service.IoTDeviceService;
 import com.smartdairy.service.MilkPricingService;
 import com.smartdairy.service.OperationalRecordDateValidator;
 import com.smartdairy.service.impl.SmsService;
-import com.smartdairy.service.impl.MilkPricingServiceImpl;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -50,6 +57,10 @@ public class IoTTelemetryController {
     private final MilkPricingService milkPricingService;
     private final SmsService smsService;
     private final OperationalRecordDateValidator operationalRecordDateValidator;
+    private final IoTDeviceService iotDeviceService;
+
+    @Value("${iot.simulator.enabled:true}")
+    private boolean simulatorEnabled;
 
     @GetMapping("/health")
     public ResponseEntity<Map<String, Object>> checkHealth() {
@@ -57,14 +68,40 @@ public class IoTTelemetryController {
                 "status", "ONLINE",
                 "service", "Dairy360 4G IoT Gateway Ingestion Service",
                 "protocol", "M2M HTTPS JSON Telemetry",
+                "simulatorFallbackEnabled", simulatorEnabled,
                 "serverTime", Instant.now().toString()
         ));
+    }
+
+    @PostMapping("/devices/claim")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<IoTDeviceResponse> claimDevice(@Valid @RequestBody IoTDeviceClaimRequest request) {
+        return ResponseEntity.ok(iotDeviceService.claimDevice(request));
+    }
+
+    @GetMapping("/devices")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<IoTDeviceResponse>> listMyDevices() {
+        return ResponseEntity.ok(iotDeviceService.listMyDevices());
+    }
+
+    @DeleteMapping("/devices/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> unpairDevice(@PathVariable Long id) {
+        iotDeviceService.unpairDevice(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/devices/status")
+    public ResponseEntity<IoTDeviceStatusResponse> getDeviceStatus(
+            @RequestHeader(value = "X-Device-Key", required = false) String deviceKey) {
+        return ResponseEntity.ok(iotDeviceService.getDeviceStatus(deviceKey));
     }
 
     @PostMapping("/milk-intake")
     @Transactional
     public ResponseEntity<IoTTelemetryResponse> ingestMilkTelemetry(
-            @RequestHeader(value = "X-Device-Key", defaultValue = "EKOMILK_BOOTH_01") String deviceKey,
+            @RequestHeader(value = "X-Device-Key", required = false) String deviceKey,
             @Valid @RequestBody IoTTelemetryRequest request) {
 
         log.info("Received IoT Telemetry from Device [{}]: FarmerId={}, Qty={}, FAT={}, SNF={}",
@@ -164,13 +201,23 @@ public class IoTTelemetryController {
             throw new IllegalArgumentException("Security Header 'X-Device-Key' is required for IoT ingestion");
         }
 
-        // Direct email binding (e.g., admin@smartdairy.com)
+        // Primary path: verify hardware device key against iot_devices table in database
+        var registeredAdmin = iotDeviceService.resolveRegisteredDeviceAdmin(deviceKey);
+        if (registeredAdmin.isPresent()) {
+            return registeredAdmin.get();
+        }
+
+        if (!simulatorEnabled) {
+            throw new IllegalArgumentException(
+                    "Unregistered Hardware Key '" + deviceKey + "'. Please claim a valid device key in Dairy360.");
+        }
+
+        // Legacy Simulator Fallback (enabled only when iot.simulator.enabled=true)
         if (deviceKey.contains("@")) {
             return userRepository.findByEmail(deviceKey.trim())
                     .orElseThrow(() -> new IllegalArgumentException("Unknown dairy tenant email in device key: " + deviceKey));
         }
 
-        // Tenant ID format binding (e.g., DEV_ADMIN_1)
         if (deviceKey.toUpperCase().startsWith("DEV_ADMIN_")) {
             try {
                 Long id = Long.parseLong(deviceKey.substring("DEV_ADMIN_".length()));
@@ -179,7 +226,6 @@ public class IoTTelemetryController {
             } catch (NumberFormatException ignored) {}
         }
 
-        // Default binding: Primary Admin
         return userRepository.findByEmail("admin@smartdairy.com")
                 .orElseGet(() -> userRepository.findAll().stream()
                         .filter(u -> u.getRole() != null &&

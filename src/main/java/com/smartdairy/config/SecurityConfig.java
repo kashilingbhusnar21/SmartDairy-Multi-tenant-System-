@@ -43,7 +43,9 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/api-docs/**",
                                 "/v3/api-docs/**",
-                                "/api/iot/**",
+                                "/api/iot/health",
+                                "/api/iot/milk-intake",
+                                "/api/iot/devices/status",
                                 "/send-sms",
                                 "/test",
                                 "/uploads/**"
