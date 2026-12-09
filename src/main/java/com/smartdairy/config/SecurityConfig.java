@@ -48,7 +48,8 @@ public class SecurityConfig {
                                 "/api/iot/devices/status",
                                 "/send-sms",
                                 "/test",
-                                "/uploads/**"
+                                "/uploads/**",
+                                "/actuator/health"
                         )
                         .permitAll()
                         .anyRequest()
