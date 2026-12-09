@@ -4,17 +4,61 @@ import com.smartdairy.entity.GovernmentScheme;
 import com.smartdairy.repository.GovernmentSchemeRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class GovernmentSchemeSeeder implements CommandLineRunner {
 
+    private static final String CREATE_GOVERNMENT_SCHEMES_SQL = """
+            CREATE TABLE IF NOT EXISTS government_schemes (
+                id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                code VARCHAR(40) NOT NULL UNIQUE,
+                category VARCHAR(30) NOT NULL,
+                title_en VARCHAR(200) NOT NULL,
+                title_mr VARCHAR(200) NOT NULL,
+                summary_en VARCHAR(500) NOT NULL,
+                summary_mr VARCHAR(500) NOT NULL,
+                benefit_en VARCHAR(255) NOT NULL,
+                benefit_mr VARCHAR(255) NOT NULL,
+                required_docs_en VARCHAR(600) NOT NULL,
+                required_docs_mr VARCHAR(600) NOT NULL,
+                portal_name VARCHAR(80) NOT NULL,
+                official_url VARCHAR(300) NOT NULL,
+                keywords VARCHAR(400),
+                active BOOLEAN NOT NULL DEFAULT TRUE
+            )
+            """;
+
+    private static final String CREATE_EMPLOYEES_SQL = """
+            CREATE TABLE IF NOT EXISTS employees (
+                id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                admin_id BIGINT NOT NULL,
+                full_name VARCHAR(100) NOT NULL,
+                phone VARCHAR(15) NOT NULL,
+                role VARCHAR(50) NOT NULL,
+                shift VARCHAR(20) NOT NULL,
+                joining_date DATE,
+                monthly_salary DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                paid_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at DATETIME(6) NOT NULL,
+                updated_at DATETIME(6) NOT NULL,
+                CONSTRAINT uk_employees_admin_phone UNIQUE (admin_id, phone),
+                CONSTRAINT fk_employees_admin FOREIGN KEY (admin_id) REFERENCES users(id)
+            )
+            """;
+
     private final GovernmentSchemeRepository schemeRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     @Override
     public void run(String... args) {
+        ensureSchemaExists();
         List<GovernmentScheme> schemes = List.of(
                 GovernmentScheme.builder()
                         .code("KCC_AH")
@@ -140,6 +184,27 @@ public class GovernmentSchemeSeeder implements CommandLineRunner {
                     },
                     () -> schemeRepository.save(scheme)
             );
+        }
+    }
+
+    private void ensureSchemaExists() {
+        jdbcTemplate.execute(CREATE_GOVERNMENT_SCHEMES_SQL);
+        jdbcTemplate.execute(CREATE_EMPLOYEES_SQL);
+
+        // Ensure UTF-8 (utf8mb4) on MySQL so Marathi scheme fields insert cleanly; ignored on H2.
+        try {
+            jdbcTemplate.execute(
+                    "ALTER TABLE government_schemes CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        } catch (Exception ex) {
+            log.debug("Skipping utf8mb4 conversion for government_schemes: {}", ex.getMessage());
+        }
+
+        // Add vendors.vendor_type if missing on production DB; ignored if column already exists.
+        try {
+            jdbcTemplate.execute(
+                    "ALTER TABLE vendors ADD COLUMN vendor_type VARCHAR(20) NOT NULL DEFAULT 'EQUIPMENT'");
+        } catch (Exception ex) {
+            log.debug("Skipping vendors.vendor_type column migration: {}", ex.getMessage());
         }
     }
 }

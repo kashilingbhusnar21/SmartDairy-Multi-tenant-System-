@@ -54,7 +54,6 @@ jobs:
       - name: Execute Deployment via SSH
         if: steps.check_creds.outputs.has_creds == 'true'
         uses: appleboy/ssh-action@v1.0.3
-        continue-on-error: true
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
