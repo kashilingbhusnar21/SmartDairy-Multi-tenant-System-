@@ -5,6 +5,7 @@ import com.smartdairy.dto.VendorResponse;
 import com.smartdairy.entity.Farmer;
 import com.smartdairy.entity.User;
 import com.smartdairy.entity.Vendor;
+import com.smartdairy.entity.VendorType;
 import com.smartdairy.exception.ResourceNotFoundException;
 import com.smartdairy.repository.EquipmentRepository;
 import com.smartdairy.repository.FarmerRepository;
@@ -162,6 +163,7 @@ public class VendorServiceImpl implements VendorService {
         vendor.setName(request.getName());
         vendor.setPhone(request.getPhone());
         vendor.setShopAddress(request.getShopAddress());
+        vendor.setVendorType(request.getVendorType() != null ? request.getVendorType() : VendorType.EQUIPMENT);
         return vendor;
     }
 
@@ -173,6 +175,7 @@ public class VendorServiceImpl implements VendorService {
                 .name(vendor.getName())
                 .phone(vendor.getPhone())
                 .shopAddress(vendor.getShopAddress())
+                .vendorType(vendor.getVendorType() != null ? vendor.getVendorType() : VendorType.EQUIPMENT)
                 .active(vendor.getActive())
                 .equipmentCount(equipmentCount)
                 .build();

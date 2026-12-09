@@ -2,6 +2,8 @@ package com.smartdairy.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -54,6 +56,11 @@ public class Vendor {
     @OneToMany(mappedBy = "vendor", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Equipment> equipmentList = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vendor_type", nullable = false, length = 20, columnDefinition = "VARCHAR(20) DEFAULT 'EQUIPMENT'")
+    @Builder.Default
+    private VendorType vendorType = VendorType.EQUIPMENT;
 
     @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
     @Builder.Default

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DairyAI Nexus — State-Level Workshop Hardware Proposal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      color: #1e293b;
+      background: #f8fafc;
+      margin: 0;
+      padding: 24px;
+      line-height: 1.55;
+    }
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 36px 42px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    }
+    .header {
+      border-bottom: 3px solid #0f766e;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      display: inline-block;
+      background: #ccfbf1;
+      color: #0f766e;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    h1 {
+      margin: 8px 0 4px;
+      font-size: 24px;
+      color: #0f172a;
+    }
+    .subtitle {
+      margin: 0;
+      color: #475569;
+      font-size: 14px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 20px;
+      background: #f1f5f9;
+      padding: 14px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 22px;
+    }
+    .meta-grid strong { color: #0f172a; }
+    h2 {
+      font-size: 18px;
+      color: #0f766e;
+      border-left: 4px solid #0f766e;
+      padding-left: 10px;
+      margin: 24px 0 10px;
+    }
+    p { font-size: 14px; margin: 6px 0 12px; color: #334155; }
+    ul { margin: 6px 0 14px; padding-left: 20px; font-size: 13.5px; color: #334155; }
+    li { margin-bottom: 5px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 20px;
+      font-size: 13px;
+    }
+    th {
+      background: #0f172a;
+      color: #ffffff;
+      text-align: left;
+      padding: 9px 10px;
+      font-weight: 600;
+    }
+    td {
+      border: 1px solid #cbd5e1;
+      padding: 8px 10px;
+      vertical-align: top;
+    }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .num { text-align: center; width: 42px; font-weight: 600; }
+    .qty { text-align: center; width: 65px; }
+    .cost { text-align: right; width: 110px; font-weight: 600; white-space: nowrap; }
+    .total-row td {
+      background: #ecfdf5 !important;
+      font-weight: 700;
+      color: #065f46;
+      font-size: 14px;
+    }
+    .arch-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 16px;
+      background: #f8fafc;
+      margin: 14px 0 22px;
+      text-align: center;
+    }
+    .arch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .arch-col {
+      flex: 1;
+      min-width: 210px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .node {
+      background: #ffffff;
+      border: 2px solid #0f766e;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12.5px;
+      text-align: left;
+    }
+    .node strong { display: block; color: #0f172a; margin-bottom: 2px; }
+    .node.cloud { border-color: #2563eb; }
+    .node.gw { border-color: #d97706; background: #fffbeb; }
+    .arrow {
+      font-weight: 700;
+      color: #0f766e;
+      font-size: 12px;
+      padding: 4px 6px;
+    }
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .detail-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+    .detail-card strong {
+      display: block;
+      color: #0f766e;
+      margin-bottom: 4px;
+    }
+    .note {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #78350f;
+      margin-top: 16px;
+    }
+    .sign-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 48px;
+      font-size: 13px;
+      color: #334155;
+    }
+    .sign-box {
+      border-top: 1px solid #64748b;
+      padding-top: 6px;
+      width: 240px;
+      text-align: center;
+    }
+    .print-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f766e;
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .page { box-shadow: none; padding: 10px; }
+      .print-btn { display: none; }
+      h2 { page-break-after: avoid; }
+      table { page-break-inside: auto; }
+      tr { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+
+  <div class="page">
+    <div class="header">
+      <span class="badge">State-Level Workshop Hardware Proposal</span>
+      <h1>DairyAI Nexus — Autonomous 4G M2M IoT Milk Collection &amp; Cloud Telemetry System</h1>
+      <p class="subtitle">Original Commercial Hardware Procurement Proposal for University &amp; Department Approval</p>
+    </div>
+
+    <div class="meta-grid">
+      <div><strong>Project Name:</strong> DairyAI Nexus</div>
+      <div><strong>Selection Stage:</strong> University Level Selected → State-Level Workshop</div>
+      <div><strong>Prepared By:</strong> Kashiling Bhusnar</div>
+      <div><strong>Submitted To:</strong> Head of Department (HOD)</div>
+      <div><strong>Live Cloud Backend:</strong> https://dairyainexus.duckdns.org</div>
+      <div><strong>Live Web Application:</strong> https://dairy-ainexusfrontend.vercel.app</div>
+    </div>
+
+    <h2>1. Project Summary (Already Live in Production Cloud)</h2>
+    <p>
+      <strong>DairyAI Nexus</strong> is a production-deployed, multi-tenant SaaS Dairy ERP and Machine-to-Machine (M2M) IoT Telemetry platform built to digitize rural dairy collection centers and eliminate manual operator fraud. The complete software platform is already live and operational on cloud infrastructure:
+    </p>
+    <ul>
+      <li><strong>Cloud Backend (AWS EC2):</strong> Powered by Java &amp; Spring Boot behind an <strong>NGINX</strong> reverse proxy with Let's Encrypt <strong>HTTPS/SSL</strong> (Port 443), automated via <strong>GitHub Actions CI/CD</strong>.</li>
+      <li><strong>Database &amp; Caching:</strong> Uses <strong>MySQL</strong> for ACID-compliant financial ledgers, farmer passbooks, and multi-tenant data isolation, paired with <strong>Redis</strong> in-memory caching for sub-10ms FAT/SNF rate chart calculations.</li>
+      <li><strong>Live Frontend (Vercel):</strong> React web portal for dairy owners and farmers, featuring real-time collection feeds, automated PDF/Excel reports, and a trilingual <strong>Groq AI Assistant</strong> (English, Hindi, Marathi).</li>
+      <li><strong>Hardware Security &amp; Alerts:</strong> Implements database-backed <code>X-Device-Key</code> hardware provisioning (<code>UNCLAIMED</code> → <code>CLAIMED</code> lifecycle in <code>iot_devices</code>), strict farmer ownership checks, and instant <strong>Twilio SMS</strong> receipts sent to farmers on every milk intake.</li>
+      <li><strong>Verified Reliability:</strong> Benchmarked under load via Apache JMeter and protected by 85 automated JUnit 5 &amp; Mockito unit/slice tests.</li>
+    </ul>
+    <p>
+      To demonstrate this end-to-end system live at the <strong>State-Level Workshop</strong> (top 3 selection out of 6 teams), we require the original commercial dairy hardware listed below so milk quality (FAT/SNF) and weight are captured automatically from real machines without manual entry.
+    </p>
+
+    <h2>2. Original Hardware Requirements (Commercial Booth Setup)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>Component Name (Exact Specification)</th>
+          <th>Simple Use Case in Our Project</th>
+          <th class="qty">Qty</th>
+          <th class="cost">Approx. Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="num">1</td>
+          <td><strong>Ekomilk Ultra Ultrasonic Milk Analyzer (RS232 Port)</strong></td>
+          <td>Original dairy machine that tests milk and outputs live <strong>FAT %, SNF %, CLR &amp; Added Water %</strong> automatically.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹35,000</td>
+        </tr>
+        <tr>
+          <td class="num">2</td>
+          <td><strong>Essae DS-75 / DS-252 Digital SS Weighing Scale (RS232 Port)</strong></td>
+          <td>Original commercial stainless-steel scale that sends exact milk weight (Liters/Kg) automatically over serial cable.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹8,500</td>
+        </tr>
+        <tr>
+          <td class="num">3</td>
+          <td><strong>Raspberry Pi 4 Model B (1 GB RAM)</strong></td>
+          <td>Main industrial edge controller inside the IoT box (1 GB RAM is sufficient for our lightweight Python M2M software).</td>
+          <td class="qty">1</td>
+          <td class="cost">₹4,179</td>
+        </tr>
+        <tr>
+          <td class="num">4</td>
+          <td><strong>Official Raspberry Pi 15.3W USB-C Power Supply</strong></td>
+          <td>Provides stable, surge-safe power to the Raspberry Pi 4 and connected USB peripherals.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹799</td>
+        </tr>
+        <tr>
+          <td class="num">5</td>
+          <td><strong>SanDisk 32GB Class-10 microSD Card</strong></td>
+          <td>Stores Raspberry Pi OS (Read-Only OverlayFS) and our Python M2M auto-sync software.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹600</td>
+        </tr>
+        <tr>
+          <td class="num">6</td>
+          <td><strong>Waveshare SIM7600G-H 4G LTE HAT + External Antenna</strong></td>
+          <td>Mounts directly on top of Raspberry Pi to provide true <strong>4G SIM internet</strong> in rural booths without Wi-Fi.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹10,269</td>
+        </tr>
+        <tr>
+          <td class="num">7</td>
+          <td><strong>4G M2M / Prepaid Data SIM Card (Jio / Airtel)</strong></td>
+          <td>Provides cellular 4G data so the IoT box transmits milk telemetry directly to AWS Cloud.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹300</td>
+        </tr>
+        <tr>
+          <td class="num">8</td>
+          <td><strong>Waveshare UPS HAT (D) + Li-ion Battery Cells</strong></td>
+          <td>Provides uninterrupted battery backup during stage demonstrations and rural power cuts.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹2,200</td>
+        </tr>
+        <tr>
+          <td class="num">9</td>
+          <td><strong>Waveshare USB-to-RS232 Adapter (Original FT232RL Chip)</strong></td>
+          <td>2 industrial cables: #1 connects Ekomilk Ultra to Pi USB, #2 connects Essae Scale to Pi USB without packet loss.</td>
+          <td class="qty">2</td>
+          <td class="cost">₹2,378</td>
+        </tr>
+        <tr>
+          <td class="num">10</td>
+          <td><strong>TVS-E RP 3160 Thermal Receipt Printer (USB + Serial)</strong></td>
+          <td>Commercial POS printer that prints an instant physical milk receipt slip for the farmer alongside Twilio SMS.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹8,500</td>
+        </tr>
+        <tr>
+          <td class="num">11</td>
+          <td><strong>Logitech / Dell Wired USB Numeric Keypad</strong></td>
+          <td>Plugs straight into Pi USB so the dairy operator types Farmer ID cleanly (zero loose wires).</td>
+          <td class="qty">1</td>
+          <td class="cost">₹500</td>
+        </tr>
+        <tr>
+          <td class="num">12</td>
+          <td><strong>20×4 I2C LCD Display Module</strong></td>
+          <td>Screen on the IoT box displaying Farmer ID, Weight, FAT/SNF, and calculated ₹ Amount.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹280</td>
+        </tr>
+        <tr>
+          <td class="num">13</td>
+          <td><strong>Female-to-Female Jumper Wires (1 pack)</strong></td>
+          <td>Connects the 4 pins of the 20×4 LCD to the Raspberry Pi GPIO.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹50</td>
+        </tr>
+        <tr>
+          <td class="num">14</td>
+          <td><strong>ABS Industrial Project Enclosure Box</strong></td>
+          <td>Protective outer casing housing the Raspberry Pi, 4G HAT, UPS HAT, LCD, and <code>X-Device-Key</code> sticker.</td>
+          <td class="qty">1</td>
+          <td class="cost">₹330</td>
+        </tr>
+        <tr>
+          <td class="num">15</td>
+          <td><strong>Tactile Push Button (1-Button Safe ON/OFF)</strong></td>
+          <td>Connects to GPIO 3 &amp; GND for safe 1-button power ON/OFF without commands (paired with Read-Only OS).</td>
+          <td class="qty">1</td>
+          <td class="cost">₹20</td>
+        </tr>
+        <tr class="total-row">
+          <td colspan="4" style="text-align: right;">Hardware Subtotal (15 Original Branded Components)</td>
+          <td class="cost">₹73,905</td>
+        </tr>
+        <tr>
+          <td colspan="4" style="text-align: right;"><strong>GST (18% Tax &amp; Billing Charges)</strong></td>
+          <td class="cost"><strong>₹13,303</strong></td>
+        </tr>
+        <tr class="total-row">
+          <td colspan="4" style="text-align: right;">Total Hardware Cost (Inclusive of 18% GST)</td>
+          <td class="cost">₹87,208</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Software, AWS Cloud (2 Years) &amp; API Operational Cost</h2>
+    <table>
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>Cloud / Software Service</th>
+          <th>Purpose &amp; 2-Year Capacity</th>
+          <th class="qty">Duration</th>
+          <th class="cost">Cost (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="num">1</td>
+          <td><strong>AWS EC2 Compute Instance (<code>t3.small</code> — 2 vCPU, 2 GB RAM, 24 GB EBS + Elastic IP)</strong></td>
+          <td>Hosts Spring Boot backend, NGINX SSL reverse proxy, and Redis cache 24×7 (~₹1,458/month).</td>
+          <td class="qty">2 Years</td>
+          <td class="cost">₹35,000</td>
+        </tr>
+        <tr>
+          <td class="num">2</td>
+          <td><strong>AWS RDS Managed MySQL Database (<code>db.t3.micro</code>, Automated Backups)</strong></td>
+          <td>Stores multi-tenant dairy ledgers, farmer passbooks, and <code>iot_devices</code> hardware keys securely (~₹1,275/month).</td>
+          <td class="qty">2 Years</td>
+          <td class="cost">₹30,600</td>
+        </tr>
+        <tr>
+          <td class="num">3</td>
+          <td><strong>Twilio Programmable SMS Service + Dedicated Number</strong></td>
+          <td>Sends instant real-time milk collection &amp; payout SMS receipts to farmers (~12,000+ SMS alerts).</td>
+          <td class="qty">2 Years</td>
+          <td class="cost">₹12,000</td>
+        </tr>
+        <tr>
+          <td class="num">4</td>
+          <td><strong>Custom Production Domain (<code>dairyainexus.in</code>) + Let's Encrypt SSL</strong></td>
+          <td>Official domain registration for 2 years; automated Let's Encrypt HTTPS SSL certificates (Free).</td>
+          <td class="qty">2 Years</td>
+          <td class="cost">₹2,000</td>
+        </tr>
+        <tr>
+          <td class="num">5</td>
+          <td><strong>Groq AI Inference API (Trilingual Dairy Assistant)</strong></td>
+          <td>Powers English, Hindi &amp; Marathi AI assistant for dairy owners and farmers via Spring AI.</td>
+          <td class="qty">2 Years</td>
+          <td class="cost">₹3,000</td>
+        </tr>
+        <tr>
+          <td class="num">6</td>
+          <td><strong>Vercel Hosting, Spring Boot, Redis, NGINX &amp; GitHub Actions CI/CD</strong></td>
+          <td>React frontend hosting, backend framework, in-memory caching, and automated CI/CD pipeline (Open-Source / Free Tier).</td>
+          <td class="qty">2 Years</td>
+          <td class="cost">₹0</td>
+        </tr>
+        <tr class="total-row">
+          <td colspan="4" style="text-align: right;">Total Software, Cloud &amp; API Cost (2 Years)</td>
+          <td class="cost">₹82,600</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Grand Total Summary (Hardware + 2-Year Cloud &amp; Software)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Budget Category</th>
+          <th>Coverage</th>
+          <th class="cost">Amount (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>A. Original Commercial Hardware (Incl. 18% GST)</strong></td>
+          <td>Ekomilk Ultra + Essae Scale + Raspberry Pi 4 + 4G HAT + UPS + Printer + Box</td>
+          <td class="cost">₹87,208</td>
+        </tr>
+        <tr>
+          <td><strong>B. Cloud, AWS (2 Yrs), Twilio SMS &amp; Software Operations</strong></td>
+          <td>AWS EC2 + AWS RDS + Twilio SMS + Domain + Groq AI API (24 Months)</td>
+          <td class="cost">₹82,600</td>
+        </tr>
+        <tr class="total-row">
+          <td colspan="2" style="text-align: right;">GRAND TOTAL (Complete Hardware + 2-Year Cloud &amp; Software)</td>
+          <td class="cost">₹1,69,808</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>5. System Architecture &amp; Hardware Wiring</h2>
+    <div style="text-align: center; margin: 12px 0 18px;">
+      <img src="./dairyai_nexus_architecture.jpg" alt="DairyAI Nexus Commercial 4G IoT Architecture" style="max-width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 6px; background: #ffffff;" />
+    </div>
+    <div class="arch-box">
+      <div class="arch-row">
+        <div class="arch-col">
+          <div class="node">
+            <strong>Ekomilk Ultra Analyzer</strong>
+            Measures FAT %, SNF %, CLR → RS232 Serial
+          </div>
+          <div class="node">
+            <strong>Essae DS-75/252 Scale</strong>
+            Measures Live Weight (L/kg) → RS232 Serial
+          </div>
+          <div class="node">
+            <strong>TVS-E RP 3160 Printer</strong>
+            Prints Farmer Receipt Slip ← USB
+          </div>
+        </div>
+
+        <div class="arrow">── USB-to-RS232 ──►</div>
+
+        <div class="arch-col">
+          <div class="node gw">
+            <strong>DairyAI Nexus 4G IoT Gateway</strong>
+            Raspberry Pi 4 (1GB) + SIM7600G-H 4G HAT<br/>
+            20×4 LCD + USB Keypad + 1-Button Power<br/>
+            <em>Unique X-Device-Key: D360-BOX-003</em>
+          </div>
+        </div>
+
+        <div class="arrow">── 4G HTTPS POST ──►</div>
+
+        <div class="arch-col">
+          <div class="node cloud">
+            <strong>Nginx + Spring Boot (AWS EC2)</strong>
+            Verifies X-Device-Key in MySQL (<code>iot_devices</code>), computes rate (Redis), sends Twilio SMS
+          </div>
+          <div class="node cloud">
+            <strong>Vercel React Dashboard</strong>
+            Live milk ledger &amp; farmer passbook updates instantly
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>6. Important Technical &amp; Operational Highlights</h2>
+    <div class="details-grid">
+      <div class="detail-card">
+        <strong>Zero Manual Tampering</strong>
+        FAT, SNF, and Weight are read directly over RS232 serial ports from original calibrated Ekomilk &amp; Essae machines—eliminating operator fraud.
+      </div>
+      <div class="detail-card">
+        <strong>Village-Proof Power Safety</strong>
+        Enabled with Read-Only Root OS (<code>OverlayFS</code>) and 1-button safe shutdown, so sudden rural power cuts never corrupt the SD card.
+      </div>
+      <div class="detail-card">
+        <strong>Secure Device Provisioning</strong>
+        Each IoT box carries a unique <code>X-Device-Key</code> claimed once by the dairy owner in the web app; lost boxes can be deactivated instantly.
+      </div>
+      <div class="detail-card">
+        <strong>Autonomous 4G + Offline Queue</strong>
+        Uses 4G SIM cellular connectivity with local SQLite buffering in case of temporary tower drops, auto-syncing once signal returns.
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Department Asset Value:</strong> All commercial hardware procured under this proposal (Ekomilk Ultra Milk Analyzer, 30 kg Digital Weighing Scale, Raspberry Pi 4, 4G LTE HAT, and Thermal Printer) will remain permanent, reusable equipment for the college IoT / Innovation Lab after the State-Level Workshop.
+    </div>
+
+    <div class="sign-row">
+      <div class="sign-box">Kashiling Bhusnar<br/><small>Project Lead</small></div>
+      <div class="sign-box">Head of Department (HOD)<br/><small>Approval Signature</small></div>
+    </div>
+  </div>
+</body>
+</html>

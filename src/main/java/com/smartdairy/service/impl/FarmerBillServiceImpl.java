@@ -1,10 +1,14 @@
 package com.smartdairy.service.impl;
 
 import com.lowagie.text.Document;
+import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
 import com.lowagie.text.Image;
+import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
+import com.lowagie.text.Phrase;
+import com.lowagie.text.Rectangle;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
@@ -314,57 +318,149 @@ public class FarmerBillServiceImpl implements FarmerBillService {
     private byte[] pdf(FarmerBillResponse b) {
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            Document doc = new Document();
+            Document doc = new Document(PageSize.A4, 36, 36, 36, 36);
             PdfWriter.getInstance(doc, baos);
             doc.open();
 
-            Font h = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14, Color.DARK_GRAY);
-            Font s = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.BLACK);
+            Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16, new Color(6, 95, 70));
+            Font sectionFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, new Color(30, 41, 59));
+            Font bodyFont = FontFactory.getFont(FontFactory.HELVETICA, 9.5f, Color.BLACK);
+            Font boldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9.5f, Color.BLACK);
+            Font mutedFont = FontFactory.getFont(FontFactory.HELVETICA, 9, new Color(71, 85, 105));
 
-            addLogoIfAny(doc, b.getDairyLogo());
-            doc.add(new Paragraph(b.getDairyName(), h));
-            doc.add(new Paragraph("Owner: " + b.getOwnerName(), s));
-            doc.add(new Paragraph("Address: " + b.getDairyAddress(), s));
-            doc.add(new Paragraph("Contact: " + b.getContactNumber(), s));
-            doc.add(new Paragraph("Invoice: " + b.getInvoiceNumber(), s));
-            doc.add(new Paragraph("Date Range: " + b.getFrom() + " to " + b.getTo(), s));
-            doc.add(new Paragraph("Farmer: " + b.getFarmerName() + " (ID: " + b.getFarmerId() + ")", s));
-            doc.add(new Paragraph(" ", s));
+            // 1. Clean 2-Column Header: Logo (Left) | Dairy & Owner Info (Right)
+            PdfPTable headerTable = new PdfPTable(2);
+            headerTable.setWidthPercentage(100);
+            headerTable.setWidths(new float[]{1.2f, 4.8f});
+            headerTable.setSpacingAfter(10);
 
+            PdfPCell logoCell = new PdfPCell();
+            logoCell.setBorder(Rectangle.NO_BORDER);
+            logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+            Image logoImg = loadLogoImage(b.getDairyLogo());
+            if (logoImg != null) {
+                logoImg.scaleToFit(64, 64);
+                logoCell.addElement(logoImg);
+            }
+            headerTable.addCell(logoCell);
+
+            PdfPCell infoCell = new PdfPCell();
+            infoCell.setBorder(Rectangle.NO_BORDER);
+            infoCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+            infoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+
+            Paragraph dairyTitle = new Paragraph(nullSafeText(b.getDairyName(), "Dairy Bill"), titleFont);
+            dairyTitle.setAlignment(Element.ALIGN_RIGHT);
+            infoCell.addElement(dairyTitle);
+
+            Paragraph ownerLine = new Paragraph("Owner: " + nullSafeText(b.getOwnerName(), "-"), boldFont);
+            ownerLine.setAlignment(Element.ALIGN_RIGHT);
+            infoCell.addElement(ownerLine);
+
+            Paragraph addrLine = new Paragraph("Address: " + nullSafeText(b.getDairyAddress(), "-"), mutedFont);
+            addrLine.setAlignment(Element.ALIGN_RIGHT);
+            infoCell.addElement(addrLine);
+
+            Paragraph contactLine = new Paragraph("Contact: " + nullSafeText(b.getContactNumber(), "-"), mutedFont);
+            contactLine.setAlignment(Element.ALIGN_RIGHT);
+            infoCell.addElement(contactLine);
+
+            headerTable.addCell(infoCell);
+            doc.add(headerTable);
+
+            // 2. Farmer & Invoice Metadata Strip
+            PdfPTable metaTable = new PdfPTable(2);
+            metaTable.setWidthPercentage(100);
+            metaTable.setWidths(new float[]{1f, 1f});
+            metaTable.setSpacingAfter(12);
+
+            PdfPCell farmerMeta = new PdfPCell();
+            farmerMeta.setBackgroundColor(new Color(248, 250, 252));
+            farmerMeta.setBorderColor(new Color(226, 232, 240));
+            farmerMeta.setPadding(8);
+            farmerMeta.addElement(new Paragraph("Farmer: " + nullSafeText(b.getFarmerName(), "-") + " (ID: " + b.getFarmerId() + ")", boldFont));
+            metaTable.addCell(farmerMeta);
+
+            PdfPCell invoiceMeta = new PdfPCell();
+            invoiceMeta.setBackgroundColor(new Color(248, 250, 252));
+            invoiceMeta.setBorderColor(new Color(226, 232, 240));
+            invoiceMeta.setPadding(8);
+            Paragraph invP = new Paragraph("Invoice: " + nullSafeText(b.getInvoiceNumber(), "-"), boldFont);
+            invP.setAlignment(Element.ALIGN_RIGHT);
+            invoiceMeta.addElement(invP);
+            Paragraph rangeP = new Paragraph("Period: " + b.getFrom() + " to " + b.getTo(), mutedFont);
+            rangeP.setAlignment(Element.ALIGN_RIGHT);
+            invoiceMeta.addElement(rangeP);
+            metaTable.addCell(invoiceMeta);
+
+            doc.add(metaTable);
+
+            // 3. Properly Aligned 7-Column Milk Collection Table
             PdfPTable t = new PdfPTable(7);
             t.setWidthPercentage(100);
-            for (String x : List.of("Date", "Milk Type", "Liters", "Fat", "SNF", "Rate", "Amount")) {
-                PdfPCell c = new PdfPCell(new Paragraph(x, s));
-                c.setBackgroundColor(new Color(230, 240, 235));
+            t.setWidths(new float[]{1.7f, 1.4f, 1.2f, 1.0f, 1.0f, 1.3f, 1.5f});
+            t.setHeaderRows(1);
+            t.setSpacingAfter(14);
+
+            List<String> headers = List.of("Date", "Milk Type", "Liters", "Fat (%)", "SNF (%)", "Rate (Rs.)", "Amount (Rs.)");
+            for (int i = 0; i < headers.size(); i++) {
+                PdfPCell c = new PdfPCell(new Phrase(headers.get(i), boldFont));
+                c.setBackgroundColor(new Color(236, 253, 245));
+                c.setBorderColor(new Color(203, 213, 225));
+                c.setPadding(6);
+                c.setHorizontalAlignment(i >= 2 ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT);
                 t.addCell(c);
             }
+
+            int rowIdx = 0;
             for (FarmerBillLineItemResponse r : b.getItems()) {
-                t.addCell(new Paragraph(r.getDate().toString(), s));
-                t.addCell(new Paragraph(r.getMilkType(), s));
-                t.addCell(new Paragraph(r.getLiters().toString(), s));
-                t.addCell(new Paragraph(r.getFat().toString(), s));
-                t.addCell(new Paragraph(r.getSnf().toString(), s));
-                t.addCell(new Paragraph(r.getRate().toString(), s));
-               // t.addCell(new Paragraph(r.getAmount().toString(), s));
+                Color rowBg = (rowIdx % 2 == 0) ? Color.WHITE : new Color(248, 250, 252);
+                BigDecimal amount = r.getAmount() != null
+                        ? r.getAmount()
+                        : n(r.getLiters()).multiply(n(r.getRate())).setScale(2, RoundingMode.HALF_UP);
+
+                t.addCell(billCell(r.getDate() != null ? r.getDate().toString() : "-", bodyFont, Element.ALIGN_LEFT, rowBg));
+                t.addCell(billCell(nullSafeText(r.getMilkType(), "-"), bodyFont, Element.ALIGN_LEFT, rowBg));
+                t.addCell(billCell(n(r.getLiters()).toString(), bodyFont, Element.ALIGN_RIGHT, rowBg));
+                t.addCell(billCell(n(r.getFat()).toString(), bodyFont, Element.ALIGN_RIGHT, rowBg));
+                t.addCell(billCell(n(r.getSnf()).toString(), bodyFont, Element.ALIGN_RIGHT, rowBg));
+                t.addCell(billCell(n(r.getRate()).toString(), bodyFont, Element.ALIGN_RIGHT, rowBg));
+                t.addCell(billCell(n(amount).toString(), boldFont, Element.ALIGN_RIGHT, rowBg));
+                rowIdx++;
             }
             doc.add(t);
-            doc.add(new Paragraph(" ", s));
-            doc.add(new Paragraph("Summary", h));
-            doc.add(new Paragraph("Total Milk Quantity: " + b.getTotalMilkQuantity() + " L", s));
-            doc.add(new Paragraph("Average Fat: " + b.getAverageFat(), s));
-            doc.add(new Paragraph("Average SNF: " + b.getAverageSnf(), s));
-            doc.add(new Paragraph("Average Rate: " + b.getAverageRate(), s));
-            doc.add(new Paragraph("Total Amount: ₹ " + b.getTotalAmount(), s));
-            doc.add(new Paragraph(" ", s));
-            doc.add(new Paragraph("Deductions", h));
-            doc.add(new Paragraph("Feed Deduction: ₹ " + b.getFeedDeduction(), s));
-            doc.add(new Paragraph("Advance Payment: ₹ " + b.getAdvancePayment(), s));
-            doc.add(new Paragraph("Loan Amount: ₹ " + b.getLoanAmount(), s));
-            doc.add(new Paragraph("Other Deductions: ₹ " + b.getOtherDeductions(), s));
-            doc.add(new Paragraph("Final Payable Amount: ₹ " + b.getFinalPayableAmount(), s));
-            doc.add(new Paragraph(" ", s));
-            doc.add(new Paragraph("Farmer Signature: ____________________", s));
-            doc.add(new Paragraph("Dairy Owner Signature: ____________________", s));
+
+            // 4. Summary Only (No Deductions Table)
+            Paragraph summaryHeading = new Paragraph("Summary", sectionFont);
+            summaryHeading.setSpacingAfter(6);
+            doc.add(summaryHeading);
+
+            PdfPTable summaryTable = new PdfPTable(2);
+            summaryTable.setWidthPercentage(55);
+            summaryTable.setHorizontalAlignment(Element.ALIGN_LEFT);
+            summaryTable.setWidths(new float[]{1.6f, 1.2f});
+            summaryTable.setSpacingAfter(24);
+
+            addSummaryRow(summaryTable, "Total Milk Quantity", n(b.getTotalMilkQuantity()) + " L", bodyFont, boldFont, Color.WHITE);
+            addSummaryRow(summaryTable, "Average Fat", n(b.getAverageFat()) + " %", bodyFont, bodyFont, new Color(248, 250, 252));
+            addSummaryRow(summaryTable, "Average SNF", n(b.getAverageSnf()) + " %", bodyFont, bodyFont, Color.WHITE);
+            addSummaryRow(summaryTable, "Average Rate", "Rs. " + n(b.getAverageRate()) + " / L", bodyFont, bodyFont, new Color(248, 250, 252));
+            addSummaryRow(summaryTable, "Total Amount", "Rs. " + n(b.getTotalAmount()), boldFont, boldFont, new Color(236, 253, 245));
+            doc.add(summaryTable);
+
+            // 5. Signatures
+            PdfPTable sigTable = new PdfPTable(2);
+            sigTable.setWidthPercentage(100);
+            PdfPCell fSig = new PdfPCell(new Phrase("Farmer Signature: ______________________", bodyFont));
+            fSig.setBorder(Rectangle.NO_BORDER);
+            sigTable.addCell(fSig);
+
+            PdfPCell oSig = new PdfPCell(new Phrase("Dairy Owner Signature: ______________________", bodyFont));
+            oSig.setBorder(Rectangle.NO_BORDER);
+            oSig.setHorizontalAlignment(Element.ALIGN_RIGHT);
+            sigTable.addCell(oSig);
+            doc.add(sigTable);
+
             doc.close();
             return baos.toByteArray();
         } catch (Exception e) {
@@ -427,16 +523,34 @@ public class FarmerBillServiceImpl implements FarmerBillService {
         return x == null ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP) : x.setScale(2, RoundingMode.HALF_UP);
     }
 
-    private static void addLogoIfAny(Document doc, String base64DataUrl) {
+    private static PdfPCell billCell(String text, Font font, int align, Color bg) {
+        PdfPCell cell = new PdfPCell(new Phrase(text, font));
+        cell.setBackgroundColor(bg);
+        cell.setBorderColor(new Color(226, 232, 240));
+        cell.setPadding(5);
+        cell.setHorizontalAlignment(align);
+        return cell;
+    }
+
+    private static void addSummaryRow(
+            PdfPTable table, String label, String value, Font labelFont, Font valueFont, Color bg) {
+        table.addCell(billCell(label, labelFont, Element.ALIGN_LEFT, bg));
+        table.addCell(billCell(value, valueFont, Element.ALIGN_RIGHT, bg));
+    }
+
+    private static String nullSafeText(String value, String fallback) {
+        return value != null && !value.isBlank() ? value : fallback;
+    }
+
+    private static Image loadLogoImage(String base64DataUrl) {
         try {
-            if (base64DataUrl == null || base64DataUrl.isBlank() || !base64DataUrl.contains(",")) return;
+            if (base64DataUrl == null || base64DataUrl.isBlank() || !base64DataUrl.contains(",")) return null;
             String b64 = base64DataUrl.substring(base64DataUrl.indexOf(",") + 1);
             byte[] bytes = Base64.getDecoder().decode(b64);
-            Image img = Image.getInstance(bytes);
-            img.scaleToFit(70, 70);
-            doc.add(img);
+            return Image.getInstance(bytes);
         } catch (Exception ignored) {
             // keep bill generation resilient even when logo payload is malformed
+            return null;
         }
     }
 

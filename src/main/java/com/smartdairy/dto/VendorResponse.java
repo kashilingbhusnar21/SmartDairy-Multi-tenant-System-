@@ -1,5 +1,6 @@
 package com.smartdairy.dto;
 
+import com.smartdairy.entity.VendorType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,6 +16,7 @@ public class VendorResponse {
     private String name;
     private String phone;
     private String shopAddress;
+    private VendorType vendorType;
     private Boolean active;
     private Integer equipmentCount;
 }

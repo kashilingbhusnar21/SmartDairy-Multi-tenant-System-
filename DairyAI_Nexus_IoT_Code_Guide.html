@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DairyAI Nexus — Raspberry Pi &amp; ESP32 IoT Firmware Guide</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 24px;
+      line-height: 1.55;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 22px 26px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; color: #38bdf8; }
+    h2 { margin: 0 0 10px; font-size: 19px; color: #34d399; }
+    p, li { font-size: 14px; color: #cbd5e1; }
+    code.inline {
+      background: #0f172a;
+      color: #38bdf8;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+    }
+    .key-box {
+      background: #064e3b;
+      border: 1px solid #10b981;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin: 12px 0;
+      font-size: 14px;
+      color: #ecfdf5;
+    }
+    .code-wrap {
+      position: relative;
+      margin-top: 12px;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #0ea5e9;
+      color: #0f172a;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #38bdf8; }
+    pre {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12.5px;
+      color: #e2e8f0;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>DairyAI Nexus — Hardware Code Guide (Raspberry Pi &amp; ESP32)</h1>
+      <p>Both devices connect to your live AWS EC2 Cloud API using the exact same database-verified security header.</p>
+      <div class="key-box">
+        <strong>Your Cloud Endpoint &amp; X-Device-Key:</strong><br/>
+        • <strong>API URL:</strong> <code class="inline">https://dairyainexus.duckdns.org/api/iot/milk-intake</code><br/>
+        • <strong>Status Check URL:</strong> <code class="inline">https://dairyainexus.duckdns.org/api/iot/devices/status</code><br/>
+        • <strong>Seeded DB Keys:</strong> <code class="inline">D360-BOX-003</code> to <code class="inline">D360-BOX-006</code> <em>(fresh unclaimed keys; 001 &amp; 002 are already used)</em><br/>
+        <em>Step 1:</em> Put <code class="inline">D360-BOX-003</code> in the code below. <em>Step 2:</em> Log into <code class="inline">dairy-ainexusfrontend.vercel.app</code> → Rapid Collection → enter <code class="inline">D360-BOX-003</code> → Verify &amp; Bind!
+      </div>
+    </div>
+
+    <!-- SECTION 1: RASPBERRY PI 4 (PYTHON) -->
+    <div class="card">
+      <h2>1. Option B — Raspberry Pi 4 (Python Code: <code class="inline">dairy_gateway.py</code>)</h2>
+      <p>
+        Reads live weight from the <strong>5kg RS232 Scale</strong>, reads FAT/SNF from <strong>Ekomilk Ultra</strong> (or manual USB Keypad fallback if Ekomilk is not connected), displays on the <strong>20×4 I2C LCD</strong>, and posts over <strong>4G SIM</strong> to AWS EC2.
+      </p>
+      <p><strong>Install libraries once on Raspberry Pi:</strong> <code class="inline">pip3 install requests pyserial RPLCD smbus2</code></p>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode('rpi-code', this)">Copy Python Code</button>
+        <pre id="rpi-code">#!/usr/bin/env python3
+"""
+DairyAI Nexus - Raspberry Pi 4 (4G M2M IoT Gateway)
+Reads Ekomilk (RS232) + 5kg Weighing Scale (RS232) + USB Keypad + 20x4 I2C LCD
+"""
+import re
+import time
+import glob
+import requests
+import serial
+
+try:
+    from RPLCD.i2c import CharLCD
+    lcd = CharLCD('PCF8574', 0x27, cols=20, rows=4)
+except Exception:
+    lcd = None
+
+# ==========================================
+# CONFIGURATION (Change DEVICE_KEY per box)
+# ==========================================
+BASE_URL = "https://dairyainexus.duckdns.org/api/iot"
+DEVICE_KEY = "D360-BOX-003"
+HEADERS = {
+    "Content-Type": "application/json",
+    "X-Device-Key": DEVICE_KEY
+}
+
+def show_lcd(line1="", line2="", line3="", line4=""):
+    print(f"[LCD] {line1} | {line2} | {line3} | {line4}")
+    if lcd:
+        lcd.clear()
+        for row, text in enumerate([line1, line2, line3, line4]):
+            lcd.cursor_pos = (row, 0)
+            lcd.write_string(str(text)[:20])
+
+def wait_for_pairing():
+    while True:
+        try:
+            r = requests.get(f"{BASE_URL}/devices/status", headers={"X-Device-Key": DEVICE_KEY}, timeout=8)
+            data = r.json()
+            if data.get("claimed"):
+                show_lcd("DairyAI Nexus ONLINE", f"Key: {DEVICE_KEY}", "Status: PAIRED", "Ready for Intake")
+                time.sleep(2)
+                return
+            show_lcd("PAIR IN WEB APP:", f"KEY: {DEVICE_KEY}", "Status: UNCLAIMED", "Waiting...")
+        except Exception:
+            show_lcd("Waiting for 4G...", f"KEY: {DEVICE_KEY}", "Retrying in 5s...")
+        time.sleep(5)
+
+def read_rs232_weight_and_quality():
+    """Auto-scans /dev/ttyUSB* for Ekomilk FAT/SNF and Scale Weight."""
+    qty, fat, snf = None, None, None
+    for port in glob.glob("/dev/ttyUSB*"):
+        try:
+            with serial.Serial(port, 9600, timeout=1.5) as ser:
+                raw = ser.read(128).decode(errors="ignore")
+                wt_m = re.search(r"(?:WT|W|WEIGHT|QTY|KG|ST,GS,\+?|\+)[\s:=]*([0-9]+(?:\.[0-9]+)?)", raw, re.I)
+                fat_m = re.search(r"(?:FAT|F)[\s:=]+([0-9]+(?:\.[0-9]+)?)", raw, re.I)
+                snf_m = re.search(r"(?:SNF|S)[\s:=]+([0-9]+(?:\.[0-9]+)?)", raw, re.I)
+                if wt_m and qty is None:
+                    qty = round(float(wt_m.group(1)), 2)
+                if fat_m and fat is None:
+                    fat = round(float(fat_m.group(1)), 2)
+                if snf_m and snf is None:
+                    snf = round(float(snf_m.group(1)), 2)
+        except Exception:
+            pass
+    return qty, fat, snf
+
+def main():
+    show_lcd("DairyAI Nexus Boot", f"Key: {DEVICE_KEY}", "Connecting Cloud...")
+    wait_for_pairing()
+
+    while True:
+        try:
+            show_lcd("Place Milk on Scale", "Type Farmer ID:", "(Press Enter)")
+            farmer_id = int(input("\nEnter Farmer ID: ").strip())
+
+            qty, fat, snf = read_rs232_weight_and_quality()
+            if qty is None:
+                show_lcd(f"Farmer ID: {farmer_id}", "Scale not detected", "Enter Weight (L):")
+                qty = float(input("Enter Weight (L): ").strip())
+
+            if fat is None:
+                show_lcd(f"ID:{farmer_id} WT:{qty}L", "Enter FAT %:", "(Manual Fallback)")
+                fat = float(input("Enter FAT % (2.5-9.0): ").strip())
+
+            if snf is None:
+                show_lcd(f"ID:{farmer_id} WT:{qty}L", f"FAT:{fat}%", "Enter SNF %:")
+                snf = float(input("Enter SNF % (7.5-9.0): ").strip())
+
+            show_lcd(f"ID:{farmer_id} WT:{qty}L", f"F:{fat}% S:{snf}%", "Syncing to Cloud...")
+            payload = {
+                "farmerId": farmer_id,
+                "quantityLiters": qty,
+                "fatPercentage": fat,
+                "snfPercentage": snf
+            }
+            res = requests.post(f"{BASE_URL}/milk-intake", json=payload, headers=HEADERS, timeout=10)
+            if res.status_code == 201:
+                out = res.json()
+                show_lcd(
+                    f"SAVED! ID:#{out['farmerId']}",
+                    f"{out['quantityLiters']}L @ Rs.{out['ratePerLiter']}",
+                    f"TOTAL: Rs.{out['totalAmount']}",
+                    "SMS Sent | SYNCED"
+                )
+            else:
+                show_lcd("REJECTED BY CLOUD", res.text[:20], "Check ID / Key")
+            time.sleep(4)
+        except KeyboardInterrupt:
+            break
+        except Exception as e:
+            show_lcd("INPUT / NET ERROR", str(e)[:20])
+            time.sleep(3)
+
+if __name__ == "__main__":
+    main()</pre>
+      </div>
+    </div>
+
+    <!-- SECTION 2: ESP32 (ARDUINO C++) -->
+    <div class="card">
+      <h2>2. Option A — ESP32 (Arduino IDE C++ Code: <code class="inline">DairyAI_ESP32.ino</code>)</h2>
+      <p>
+        Uses <strong>WiFiManager</strong> (auto-opens <code class="inline">DairyAI-Setup</code> on any phone if Wi-Fi is missing), <strong>HX711 Load Cell</strong> (<code class="inline">D4, D5</code>), <strong>20×4 I2C LCD</strong> (<code class="inline">D21, D22</code>), and <strong>4×4 Keypad</strong> (<code class="inline">D13, D14, D27, D26, D25, D33, D32, D19</code>).
+      </p>
+      <p><strong>Install in Arduino IDE Library Manager:</strong> <code class="inline">WiFiManager</code>, <code class="inline">HX711</code>, <code class="inline">LiquidCrystal I2C</code>, <code class="inline">Keypad</code>, <code class="inline">ArduinoJson</code></p>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode('esp-code', this)">Copy Arduino Code</button>
+        <pre id="esp-code">#include &lt;WiFi.h&gt;
+#include &lt;WiFiManager.h&gt;
+#include &lt;WiFiClientSecure.h&gt;
+#include &lt;HTTPClient.h&gt;
+#include &lt;Wire.h&gt;
+#include &lt;LiquidCrystal_I2C.h&gt;
+#include &lt;HX711.h&gt;
+#include &lt;Keypad.h&gt;
+#include &lt;ArduinoJson.h&gt;
+
+// ==========================================
+// CONFIGURATION (Change DEVICE_KEY per box)
+// ==========================================
+const char* API_INTAKE_URL = "https://dairyainexus.duckdns.org/api/iot/milk-intake";
+const char* API_STATUS_URL = "https://dairyainexus.duckdns.org/api/iot/devices/status";
+const char* DEVICE_KEY     = "D360-BOX-003";
+
+// Calibration factor for 5kg Load Cell (tune once with known 500g bottle)
+float CALIBRATION_FACTOR = 420.0;
+
+// Pins
+#define HX711_DT  4
+#define HX711_SCK 5
+
+LiquidCrystal_I2C lcd(0x27, 20, 4);
+HX711 scale;
+
+const byte ROWS = 4, COLS = 4;
+char keys[ROWS][COLS] = {
+  {'1','2','3','A'},
+  {'4','5','6','B'},
+  {'7','8','9','C'},
+  {'*','0','#','D'}
+};
+byte rowPins[ROWS] = {13, 14, 27, 26};
+byte colPins[COLS] = {25, 33, 32, 19};
+Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
+
+void lcdPrint(String l1, String l2 = "", String l3 = "", String l4 = "") {
+  lcd.clear();
+  lcd.setCursor(0, 0); lcd.print(l1.substring(0, 20));
+  lcd.setCursor(0, 1); lcd.print(l2.substring(0, 20));
+  lcd.setCursor(0, 2); lcd.print(l3.substring(0, 20));
+  lcd.setCursor(0, 3); lcd.print(l4.substring(0, 20));
+}
+
+String readKeypadInput(String title, String hint) {
+  String val = "";
+  lcdPrint(title, hint, "Input: _", "*=Dot/Clr  #=Enter");
+  while (true) {
+    char k = keypad.getKey();
+    if (!k) { delay(20); continue; }
+    if (k == '#') {
+      if (val.length() > 0) return val;
+    } else if (k == 'C' || k == 'D') {
+      val = "";
+    } else if (k == '*') {
+      if (val.indexOf('.') == -1 && val.length() > 0) val += '.';
+    } else if (isDigit(k)) {
+      val += k;
+    }
+    lcd.setCursor(0, 2);
+    lcd.print("Input: " + val + "            ");
+  }
+}
+
+bool checkPaired() {
+  WiFiClientSecure client;
+  client.setInsecure(); // Uses TLS encryption without pinning rotating Let's Encrypt root
+  HTTPClient http;
+  http.begin(client, API_STATUS_URL);
+  http.addHeader("X-Device-Key", DEVICE_KEY);
+  int code = http.GET();
+  bool claimed = false;
+  if (code == 200) {
+    StaticJsonDocument&lt;256&gt; doc;
+    deserializeJson(doc, http.getString());
+    claimed = doc["claimed"] | false;
+  }
+  http.end();
+  return claimed;
+}
+
+void setup() {
+  Serial.begin(115200);
+  lcd.init();
+  lcd.backlight();
+  lcdPrint("DairyAI Nexus Boot", "KEY: " + String(DEVICE_KEY), "Setup: DairyAI-Setup");
+
+  scale.begin(HX711_DT, HX711_SCK);
+  scale.set_scale(CALIBRATION_FACTOR);
+  scale.tare();
+
+  WiFiManager wm;
+  wm.setConnectTimeout(15);
+  if (!wm.autoConnect("DairyAI-Setup")) {
+    ESP.restart();
+  }
+
+  while (!checkPaired()) {
+    lcdPrint("PAIR IN WEB APP:", "KEY: " + String(DEVICE_KEY), "Status: UNCLAIMED", "Waiting 5s...");
+    delay(5000);
+  }
+  lcdPrint("DairyAI ONLINE", "KEY: " + String(DEVICE_KEY), "Status: PAIRED!", "Ready...");
+  delay(2000);
+}
+
+void loop() {
+  float grams = scale.get_units(5);
+  float liters = max(0.0f, grams / 1000.0f);
+
+  String idStr  = readKeypadInput("WT: " + String(liters, 2) + " L", "Enter Farmer ID:");
+  // Refresh weight right before sending
+  liters = max(0.10f, scale.get_units(5) / 1000.0f);
+  String fatStr = readKeypadInput("ID:" + idStr + " WT:" + String(liters, 2) + "L", "Enter FAT % (2.5-9):");
+  String snfStr = readKeypadInput("FAT:" + fatStr + "%", "Enter SNF % (7.5-9):");
+
+  lcdPrint("Sending to Cloud...", "ID:" + idStr + " WT:" + String(liters, 2) + "L", "FAT:" + fatStr + " SNF:" + snfStr);
+
+  StaticJsonDocument&lt;256&gt; reqDoc;
+  reqDoc["farmerId"]       = idStr.toInt();
+  reqDoc["quantityLiters"] = serialized(String(liters, 2));
+  reqDoc["fatPercentage"]  = fatStr.toFloat();
+  reqDoc["snfPercentage"]  = snfStr.toFloat();
+
+  String body;
+  serializeJson(reqDoc, body);
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.begin(client, API_INTAKE_URL);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
+
+  int httpCode = http.POST(body);
+  String resp = http.getString();
+  http.end();
+
+  if (httpCode == 201) {
+    StaticJsonDocument&lt;512&gt; resDoc;
+    deserializeJson(resDoc, resp);
+    String amt = resDoc["totalAmount"].as&lt;String&gt;();
+    lcdPrint("SAVED! ID:#" + idStr, "WT: " + String(liters, 2) + " L", "AMT: Rs." + amt, "SMS Sent | SYNCED");
+  } else {
+    lcdPrint("CLOUD ERR: " + String(httpCode), resp.substring(0, 20), "Press any key...");
+  }
+  delay(4000);
+}</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function copyCode(id, btn) {
+      const text = document.getElementById(id).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.innerText;
+        btn.innerText = "Copied!";
+        setTimeout(() => btn.innerText = orig, 1500);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 package com.smartdairy.dto;
 
+import com.smartdairy.entity.VendorType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -17,4 +18,6 @@ public class VendorRequest {
 
     @Size(max = 255)
     private String shopAddress;
+
+    private VendorType vendorType;
 }
